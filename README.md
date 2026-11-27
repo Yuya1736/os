@@ -8,13 +8,13 @@
 | --- | --- | --- |
 | 1）环境与接口 | 定义文本输入、PCB 和日志字段；用一个无需 I/O 的进程跑通输入、执行与输出 | 已完成 |
 | 2）状态机与基本算法 | 先做 RR，按顺序加入到达、抢占、退出，再加入阻塞和唤醒；用时间线核对每次进入或离开就绪队列 | 已完成 |
-| 3）中期联调 | 合并输入、时钟、RR 和日志；用 RR 与 I/O 用例运行并核对 | 待开始 |
+| 3）中期联调 | 合并输入、时钟、RR 和日志；用 RR 与 I/O 用例运行并核对 | 已完成 |
 | 4）扩展与对照 | 实现反馈队列、提升及事件原因，保持时钟与 RR 共用；补充同时到达、短作业插入、CPU 空闲用例 | 待开始 |
 | 5）整理与验收 | 运行两种策略并导出统计；报告并发事件排序规则 | 待开始 |
 
 ---
 
-## 当前阶段：状态机与基本算法（RR）
+## 当前阶段：中期联调（RR）
 
 单 CPU、整数时钟，模拟进程从到达到结束的完整状态转换：
 
@@ -47,22 +47,34 @@ g++ -std=c++17 -O2 -Wall -Wextra -o oscs.exe \
 ### 运行
 
 ```bash
-./oscs.exe samples/rr_basic.txt      # 中期 RR 手算用例
-./oscs.exe samples/io_basic.txt      # CPU 1 -> I/O 2 -> CPU 1
-./oscs.exe samples/interleave.txt    # 运行中到达 + I/O 期间交叉运行
-./oscs.exe samples/multi.txt         # 多进程、运行中到达、CPU 空闲
+./oscs.exe samples/rr_midterm.txt        # 中期 RR 手算用例
+./oscs.exe samples/io_wakeup.txt         # CPU 1 -> I/O 2 -> CPU 1
+./oscs.exe samples/order_same_time.txt   # 同刻 I/O 唤醒与时间片到期
+./oscs.exe samples/interleave.txt        # 运行中到达 + I/O 期间交叉运行
+./oscs.exe samples/multi.txt             # 多进程、运行中到达、CPU 空闲
+./oscs.exe samples/rr_midterm.txt --slice 1        # 命令行覆盖文件内参数
+./oscs.exe samples/rr_midterm.txt --algo rr
 ./oscs.exe --text "slice 2;P1,0,4;P2,1,2"
 printf 'algo rr\nslice 2\nP1,0,2\nP2,3,2\n' | ./oscs.exe -
-./oscs.exe --no-events samples/rr_basic.txt
+./oscs.exe --no-events samples/rr_midterm.txt
 ./oscs.exe --help
 ```
+
+命令行选项（优先于文件内参数）：
+
+| 选项 | 含义 |
+| --- | --- |
+| `--algo rr` | 算法；阶段3只支持 RR |
+| `--slice N` | 时间片（1..1000000） |
+| `--no-events` | 不打印状态变化日志 |
+| `-h, --help` | 帮助 |
 
 ### 文本输入格式
 
 每行一条记录，支持 `#` 注释与空行：
 
 ```
-algo rr                  # 参数行：阶段2只支持 RR
+algo rr                  # 参数行：当前仅支持 RR
 slice 2                  # 参数行：时间片（正整数）
 
 P1,0,7,2,3               # 进程行：到达 0，CPU 7 -> I/O 2 -> CPU 3
@@ -79,7 +91,7 @@ P2,1,4                   # 纯 CPU 进程
 
 ### PCB 字段
 
-| 字段 | 含义 | 阶段2使用 |
+| 字段 | 含义 | 当前使用 |
 | --- | --- | --- |
 | `pid` | 进程标识，唯一 | 是 |
 | `arrival` | 到达时刻 | 是 |
@@ -127,7 +139,7 @@ I/O 完成与时间片到期同时发生时，先登记唤醒再判定到期，�
 
 ### 输出示例
 
-`samples/rr_basic.txt`（P1 到达 0 CPU 4；P2 到达 1 CPU 2；时间片 2）：
+`samples/rr_midterm.txt`（P1 到达 0 CPU 4；P2 到达 1 CPU 2；时间片 2）：
 
 ```
 时间线：
@@ -158,7 +170,20 @@ I/O 完成与时间片到期同时发生时，先登记唤醒再判定到期，�
 bash tests/run_tests.sh
 ```
 
-覆盖 42 项检查：单进程时间片切分、多进程轮转、运行中到达、CPU 空闲、RR 手算用例、CPU-I/O-CPU 阻塞唤醒、交叉运行、同刻唤醒/到期顺序、`--text` / stdin、`--no-events`、非法输入退出码、帮助。
+覆盖 52 项检查：单进程时间片切分、多进程轮转、运行中到达、CPU 空闲、RR 手算用例、CPU-I/O-CPU 阻塞唤醒、交叉运行、同刻唤醒/到期顺序、命令行参数覆盖、`--text` / stdin、`--no-events`、非法输入退出码、帮助，以及两个中期用例与预期输出的逐字核对。
+
+手算过程与预期结果见 [`tests/expected_output.md`](tests/expected_output.md)，
+逐字输出基准为 `tests/expected_rr_midterm.txt`、`tests/expected_io_wakeup.txt`。
+
+### 中期验收命令
+
+| 验收项 | 命令 |
+| --- | --- |
+| RR 手算 | `./oscs.exe samples/rr_midterm.txt` |
+| I/O 空闲与唤醒 | `./oscs.exe samples/io_wakeup.txt` |
+| 同刻事件顺序 | `./oscs.exe samples/order_same_time.txt` |
+| 现场改时间片 | `./oscs.exe samples/rr_midterm.txt --slice 1` |
+| 完整核对 | `bash tests/run_tests.sh` |
 
 ---
 
@@ -193,7 +218,7 @@ os/
 
 输出带自检：每个进程实得 CPU = 需求、时间线连续且互不重叠、makespan 与时间线一致。
 
-## 边界与假设（阶段2）
+## 边界与假设
 
 - 单 CPU；I/O 完成时刻按整数 tick 处理，不建模设备队列
 - 同一进程的多次 I/O 按输入片段顺序串行发生
@@ -205,3 +230,4 @@ os/
 
 - v0.1（阶段1）：文本输入与校验、完整 PCB/日志字段、单 CPU 无 I/O FCFS 执行、时间线与统计、21 项测试。
 - v0.2（阶段2）：完整 CPU/I-O 片段、RR 时间片轮转、阻塞与延时唤醒、同刻事件排序、42 项测试。
+- v0.3（阶段3）：命令行参数覆盖、中期验收用例、同刻事件样例、预期输出逐字核对、52 项测试。

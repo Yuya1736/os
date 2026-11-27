@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 阶段2测试入口：构建 + RR / I/O 冒烟检查
+# 阶段3测试入口：构建 + RR / I/O / 中期验收核对
 set -u
 cd "$(dirname "$0")/.."
 
@@ -28,7 +28,7 @@ echo "$out" | grep -q "\[8,11) P2" && ok || bad "multi P2"
 echo "$out" | grep -q "makespan=11" && ok || bad "multi makespan"
 
 # 3. 中期 RR 手算用例
-out=$(./oscs.exe samples/rr_basic.txt)
+out=$(./oscs.exe samples/rr_midterm.txt)
 echo "$out" | grep -q "\[0,2) P1" && ok || bad "rr P1[0,2)"
 echo "$out" | grep -q "\[2,4) P2" && ok || bad "rr P2[2,4)"
 echo "$out" | grep -q "\[4,6) P1" && ok || bad "rr P1[4,6)"
@@ -36,7 +36,7 @@ echo "$out" | grep -q "t=1 *P2 *ARRIVE" && ok || bad "rr P2 到达时刻"
 echo "$out" | grep -q "P2 *1 *2 *2 *1 *4" && ok || bad "rr P2 首次响应/完成"
 
 # 4. CPU-I/O-CPU：阻塞、空闲、延时唤醒
-out=$(./oscs.exe samples/io_basic.txt)
+out=$(./oscs.exe samples/io_wakeup.txt)
 echo "$out" | grep -q "\[0,1) P1" && ok || bad "io 首段"
 echo "$out" | grep -q "\[1,3) <空闲>" && ok || bad "io 空闲区间"
 echo "$out" | grep -q "\[3,4) P1" && ok || bad "io 唤醒后运行"
@@ -81,11 +81,31 @@ invalid "P1,-1,2"             # 到达为负
 invalid "P1,0,2;P1,1,2"       # pid 重复
 invalid "P1,0,2,1"            # 段数为偶数
 invalid "P1,0,2,0,2"          # I/O 非正
-invalid "algo fb;P1,0,2"      # 阶段2仅支持 RR
+invalid "algo fb;P1,0,2"      # 当前仅支持 RR
 invalid "quantum 2;P1,0,2"    # 未知参数
 
 # 11. 帮助
 ./oscs.exe --help > /dev/null 2>&1 && ok || bad "--help 退出码"
+
+# 12. 命令行参数覆盖文件内参数（中期联调）
+out=$(./oscs.exe samples/rr_midterm.txt --slice 1)
+echo "$out" | grep -q "时间片 1" && ok || bad "--slice 覆盖时间片"
+echo "$out" | grep -q "\[0,1) P1" && ok || bad "--slice 1 P1[0,1)"
+echo "$out" | grep -q "\[1,2) P2" && ok || bad "--slice 1 P2[1,2)"
+./oscs.exe samples/rr_midterm.txt --algo rr > /dev/null 2>&1 && ok || bad "--algo rr"
+./oscs.exe samples/rr_midterm.txt --algo fb > /dev/null 2>&1; [ $? -eq 2 ] && ok || bad "--algo fb 应拒绝"
+./oscs.exe samples/rr_midterm.txt --slice 0 > /dev/null 2>&1; [ $? -eq 2 ] && ok || bad "--slice 0 应拒绝"
+
+# 13. 同刻唤醒与到期样例
+out=$(./oscs.exe samples/order_same_time.txt)
+echo "$out" | grep -q "t=3 *P2 *WAKEUP" && ok || bad "order 同刻唤醒"
+echo "$out" | grep -q "已先登记唤醒再判定到期" && ok || bad "order 事件顺序说明"
+
+# 14. 中期验收用例逐字核对预期输出
+./oscs.exe samples/rr_midterm.txt | tr -d '\r' | diff -q tests/expected_rr_midterm.txt - > /dev/null \
+    && ok || bad "rr_midterm 预期输出不一致"
+./oscs.exe samples/io_wakeup.txt | tr -d '\r' | diff -q tests/expected_io_wakeup.txt - > /dev/null \
+    && ok || bad "io_wakeup 预期输出不一致"
 
 echo "----------------------------------------"
 echo "通过 $pass 项，失败 $fail 项"

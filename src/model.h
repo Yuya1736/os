@@ -13,12 +13,12 @@ enum class EventKind { Arrive, Schedule, Complete, Block, Wakeup, Slice, Idle };
 
 const char* eventName(EventKind k);
 
-// 进程控制块。阶段1只用到 pid/arrival/remaining/cpuTotal/cpuGot/状态/首末时刻，
+// 进程控制块。当前阶段用到 pid/arrival/remaining/cpuTotal/cpuGot/状态/首末时刻，
 // 其余字段是课程设计要求的完整 PCB 字段，供后续阶段使用。
 struct PCB {
     std::string pid;        // 进程标识，唯一
     int arrival = 0;        // 到达时刻
-    std::vector<int> bursts; // CPU/I/O 片段交替，偶数下标为 CPU（阶段1只允许 1 段）
+    std::vector<int> bursts; // CPU/I/O 片段交替，偶数下标为 CPU
     int cpuTotal = 0;       // CPU 总需求 = 所有 CPU 片段之和
     int cpuGot = 0;         // 已获得的 CPU 时间
 

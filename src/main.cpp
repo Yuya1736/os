@@ -2,6 +2,8 @@
 #include "report.h"
 #include "scheduler.h"
 
+#include <cctype>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -15,12 +17,14 @@ namespace {
 
 void printHelp(const char* exe) {
     std::printf(
-        "CPU 调度模拟系统 —— 阶段2：状态机与基本算法（RR）\n\n"
+        "CPU 调度模拟系统 —— 阶段3：中期联调（RR）\n\n"
         "用法：\n"
-        "  %s <负载文件>              从文件读入进程表与参数\n"
+        "  %s <负载文件> [选项]        从文件读入进程表与参数\n"
         "  %s --text \"P1,0,4;P2,1,2\"  直接给出进程表（分号或换行分隔）\n"
-        "  %s -                        从标准输入读入\n\n"
-        "选项：\n"
+        "  %s - [选项]                 从标准输入读入\n\n"
+        "选项（优先于文件内参数）：\n"
+        "  --algo rr                   算法，阶段3只支持 RR\n"
+        "  --slice N                   时间片\n"
         "  --no-events                 不打印状态变化日志\n"
         "  -h, --help                  显示本帮助\n\n"
         "输入格式（每行一条记录，支持 # 注释与空行）：\n"
@@ -53,6 +57,7 @@ int main(int argc, char** argv) {
     bool useText = false;
     bool useStdin = false;
     bool showEvents = true;
+    int sliceOverride = 0;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -68,6 +73,30 @@ int main(int argc, char** argv) {
             }
             useText = true;
             textArg = argv[++i];
+        } else if (a == "--slice") {
+            if (i + 1 >= argc) {
+                std::cerr << "输入错误：--slice 缺少参数\n";
+                return 2;
+            }
+            std::string v = argv[++i];
+            char* end = nullptr;
+            long n = std::strtol(v.c_str(), &end, 10);
+            if (v.empty() || *end != '\0' || n <= 0 || n > 1000000) {
+                std::cerr << "输入错误：--slice 需要 1..1000000 的整数：" << v << "\n";
+                return 2;
+            }
+            sliceOverride = static_cast<int>(n);
+        } else if (a == "--algo") {
+            if (i + 1 >= argc) {
+                std::cerr << "输入错误：--algo 缺少参数\n";
+                return 2;
+            }
+            std::string v = argv[++i];
+            for (char& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (v != "RR") {
+                std::cerr << "输入错误：阶段3仅支持 --algo rr（反馈队列在阶段4实现）\n";
+                return 2;
+            }
         } else if (a == "-") {
             useStdin = true;
         } else if (!a.empty() && a[0] == '-') {
@@ -111,6 +140,7 @@ int main(int argc, char** argv) {
 
     try {
         InputData data = parseInput(text);
+        if (sliceOverride > 0) data.config.slice = sliceOverride;
         SimResult result = sched::runRR(data.procs, data.config);
         printReport(result, data.config, showEvents);
     } catch (const ParseError& e) {

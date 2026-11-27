@@ -78,7 +78,7 @@ void parseParamLine(const std::string& line, int lineno, Config& cfg) {
     if (key == "algo") {
         std::string algo = upper(value);
         if (algo != "RR") {
-            throw lineError(lineno, "阶段2仅支持 algo rr（反馈队列在阶段4实现）：" + value);
+            throw lineError(lineno, "当前阶段仅支持 algo rr（反馈队列在阶段4实现）：" + value);
         }
         cfg.mode = Mode::RR;
         return;
@@ -91,7 +91,7 @@ void parseParamLine(const std::string& line, int lineno, Config& cfg) {
     if (key == "slice") {
         cfg.slice = v;
     } else {
-        throw lineError(lineno, "未知参数：" + key + "（阶段2支持 slice / algo）");
+        throw lineError(lineno, "未知参数：" + key + "（支持 slice / algo）");
     }
 }
 
