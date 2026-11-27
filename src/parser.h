@@ -17,5 +17,5 @@ public:
     explicit ParseError(const std::string& msg) : std::runtime_error(msg) {}
 };
 
-// 解析文本负载。阶段1进程行格式：pid,到达时刻,CPU
+// 解析文本负载。进程行格式：pid,到达时刻,CPU[,I/O,CPU...]（段数为奇数）
 InputData parseInput(const std::string& text);

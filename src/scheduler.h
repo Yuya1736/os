@@ -6,8 +6,8 @@
 
 namespace sched {
 
-// 阶段1：单 CPU、整数时钟、纯 CPU 进程的先来先服务（FCFS）执行。
-// 进程行进入就绪队列，按到达顺序获得 CPU，一次运行到结束。
-SimResult runStage1(std::vector<PCB> procs, const Config& cfg);
+// 阶段2：单 CPU、整数时钟、RR 时间片轮转。
+// 支持进程到达、CPU 片段完成、I/O 阻塞与延时唤醒、时间片到期、进程结束。
+SimResult runRR(std::vector<PCB> procs, const Config& cfg);
 
 }  // namespace sched

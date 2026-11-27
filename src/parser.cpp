@@ -75,6 +75,15 @@ void parseParamLine(const std::string& line, int lineno, Config& cfg) {
         value = trim(line.substr(sp));
     }
 
+    if (key == "algo") {
+        std::string algo = upper(value);
+        if (algo != "RR") {
+            throw lineError(lineno, "阶段2仅支持 algo rr（反馈队列在阶段4实现）：" + value);
+        }
+        cfg.mode = Mode::RR;
+        return;
+    }
+
     int v = 0;
     if (!parseInt(value, v) || v <= 0) {
         throw lineError(lineno, "参数值必须为正整数：" + line);
@@ -82,7 +91,7 @@ void parseParamLine(const std::string& line, int lineno, Config& cfg) {
     if (key == "slice") {
         cfg.slice = v;
     } else {
-        throw lineError(lineno, "未知参数：" + key + "（阶段1仅支持 slice）");
+        throw lineError(lineno, "未知参数：" + key + "（阶段2支持 slice / algo）");
     }
 }
 
@@ -151,10 +160,6 @@ InputData parseInput(const std::string& text) {
             if (bursts[i] <= 0) throw lineError(lineno, "CPU/I/O 片段必须为正整数：" + p.pid);
             if (bursts[i] > kMaxValue) throw lineError(lineno, "数值超过上限 1000000：" + p.pid);
             if (i % 2 == 0) p.cpuTotal += bursts[i];
-        }
-
-        if (bursts.size() != 1) {
-            throw lineError(lineno, "阶段1（环境与接口）仅支持无 I/O 的进程，当前格式为 pid,到达时刻,CPU：" + p.pid);
         }
 
         p.bursts = bursts;

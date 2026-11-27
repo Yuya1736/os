@@ -15,21 +15,24 @@ namespace {
 
 void printHelp(const char* exe) {
     std::printf(
-        "CPU 调度模拟系统 —— 阶段1：环境与接口\n\n"
+        "CPU 调度模拟系统 —— 阶段2：状态机与基本算法（RR）\n\n"
         "用法：\n"
-        "  %s <负载文件>              从文件读入进程表\n"
+        "  %s <负载文件>              从文件读入进程表与参数\n"
         "  %s --text \"P1,0,4;P2,1,2\"  直接给出进程表（分号或换行分隔）\n"
         "  %s -                        从标准输入读入\n\n"
         "选项：\n"
         "  --no-events                 不打印状态变化日志\n"
         "  -h, --help                  显示本帮助\n\n"
-        "阶段1输入格式（每行一个进程，无需 I/O）：\n"
-        "  pid,到达时刻,CPU\n"
-        "  支持 # 注释与空行；到达时刻 >= 0；CPU 为正整数\n"
-        "  参数行 slice N 可写但阶段1不生效（留给阶段2）\n\n"
+        "输入格式（每行一条记录，支持 # 注释与空行）：\n"
+        "  参数行：algo rr | slice N\n"
+        "  进程行：pid,到达时刻,CPU[,I/O,CPU...]\n"
+        "    片段 CPU/I/O 交替，以 CPU 开始和结束，段数为奇数\n"
+        "  到达时刻 >= 0，各片段为正整数\n\n"
         "示例：\n"
-        "  P1,0,4      # 到达 0，CPU 4\n"
-        "  P2,6,3\n",
+        "  algo rr\n"
+        "  slice 2\n"
+        "  P1,0,7,2,3   # 到达 0，CPU 7 -> I/O 2 -> CPU 3\n"
+        "  P2,1,4\n",
         exe, exe, exe);
 }
 
@@ -108,8 +111,8 @@ int main(int argc, char** argv) {
 
     try {
         InputData data = parseInput(text);
-        SimResult result = sched::runStage1(data.procs, data.config);
-        printReport(result, showEvents);
+        SimResult result = sched::runRR(data.procs, data.config);
+        printReport(result, data.config, showEvents);
     } catch (const ParseError& e) {
         std::cerr << "输入错误：" << e.what() << "\n";
         return 2;

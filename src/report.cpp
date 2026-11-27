@@ -33,8 +33,8 @@ bool selfCheck(const SimResult& r, std::string& reason) {
 
 }  // namespace
 
-void printReport(const SimResult& r, bool showEvents) {
-    std::printf("=== 阶段1：环境与接口（单 CPU，无 I/O，FCFS） ===\n\n");
+void printReport(const SimResult& r, const Config& cfg, bool showEvents) {
+    std::printf("=== 阶段2：状态机与基本算法（单 CPU，RR，时间片 %d） ===\n\n", cfg.slice);
 
     std::printf("进程表：\n");
     std::printf("  %-8s %8s %10s\n", "pid", "到达", "CPU需求");

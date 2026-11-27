@@ -3,13 +3,13 @@
 #include <string>
 #include <vector>
 
-// 进程状态：就绪 / 运行 / 阻塞 / 结束
-enum class ProcState { Ready, Running, Blocked, Finished };
+// 进程状态：新建（未到达）/ 就绪 / 运行 / 阻塞 / 结束
+enum class ProcState { New, Ready, Running, Blocked, Finished };
 
 const char* stateName(ProcState s);
 
 // 日志事件类型
-enum class EventKind { Arrive, Schedule, Complete, Idle };
+enum class EventKind { Arrive, Schedule, Complete, Block, Wakeup, Slice, Idle };
 
 const char* eventName(EventKind k);
 
@@ -22,7 +22,7 @@ struct PCB {
     int cpuTotal = 0;       // CPU 总需求 = 所有 CPU 片段之和
     int cpuGot = 0;         // 已获得的 CPU 时间
 
-    ProcState state = ProcState::Ready;
+    ProcState state = ProcState::New;
     int curSegment = 0;     // 当前片段下标
     int remaining = 0;      // 当前片段剩余时间
     int queueLevel = 0;     // 反馈队列级别 L0/L1/L2
@@ -53,8 +53,11 @@ struct TimelineSegment {
     std::string pid;
 };
 
+enum class Mode { RR };
+
 struct Config {
-    int slice = 2;   // RR 时间片（阶段2使用）
+    Mode mode = Mode::RR;
+    int slice = 2;   // RR 时间片
 };
 
 // 逐进程统计
